@@ -27,6 +27,25 @@ public class WebhookVerifierTests
     }
 
     [Fact]
+    public async Task VerifyAsync_StripeReorderedV1_IsReplayed()
+    {
+        // During secret rotation Stripe sends one v1 per active secret, in no guaranteed order.
+        const string body = "{}";
+        const long ts = 1700000000;
+        _time.SetUtcNow(DateTimeOffset.FromUnixTimeSeconds(ts));
+        var oldSig = TestSigning.HexHmac("old", $"{ts}.{body}");
+        var newSig = TestSigning.HexHmac("new", $"{ts}.{body}");
+        var options = new WebhookVerificationOptions().AddScheme(new StripeScheme(), WebhookSecretRing.FromUtf8("old", "new"));
+        var verifier = new WebhookVerifier(options, new InMemoryReplayCache(_time), _time);
+
+        var original = TestSigning.Request(body, (StripeScheme.SignatureHeader, $"t={ts},v1={oldSig},v1={newSig}"));
+        var reordered = TestSigning.Request(body, (StripeScheme.SignatureHeader, $"t={ts},v1={newSig},v1={oldSig}"));
+
+        Assert.True((await verifier.VerifyAsync("stripe", original)).IsValid);
+        Assert.Equal(WebhookFailureReason.Replayed, (await verifier.VerifyAsync("stripe", reordered)).FailureReason);
+    }
+
+    [Fact]
     public async Task VerifyAsync_ReplayProtectionDisabled_AcceptsRepeat()
     {
         var verifier = Create(replay: false);

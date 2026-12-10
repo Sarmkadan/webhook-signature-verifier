@@ -71,8 +71,10 @@ public sealed class StripeScheme : IWebhookScheme
         }
 
         var payload = SignedPayload.Build($"{ts}.", request.Body.Span);
-        return HmacSignature.MatchesAny(HmacAlgorithm.Sha256, secrets, payload, candidates)
-            ? WebhookVerificationResult.Success($"{ts}:{Convert.ToHexStringLower(candidates[0])}", timestamp)
+        // Key replay detection on the signature that matched, not on header position: Stripe does not guarantee v1 order,
+        // and a replay with reordered or extra v1 entries must map to the same key.
+        return HmacSignature.FindMatch(HmacAlgorithm.Sha256, secrets, payload, candidates) is { } matched
+            ? WebhookVerificationResult.Success($"{ts}:{Convert.ToHexStringLower(matched)}", timestamp)
             : WebhookVerificationResult.Failure(WebhookFailureReason.SignatureMismatch, "No v1 signature matched an active secret.");
     }
 }

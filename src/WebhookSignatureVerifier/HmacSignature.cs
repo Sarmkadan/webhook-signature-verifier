@@ -29,14 +29,26 @@ internal static class HmacSignature
     /// <summary>True when any secret in the ring produces one of the candidate signatures. Always constant-time per comparison.</summary>
     public static bool MatchesAny(HmacAlgorithm algorithm, WebhookSecretRing ring, ReadOnlySpan<byte> signedPayload, IReadOnlyList<byte[]> candidates)
     {
-        var matched = false;
+        return FindMatch(algorithm, ring, signedPayload, candidates) is not null;
+    }
+
+    /// <summary>
+    /// Returns the candidate that a ring secret produces, or null. When several candidates match, the one matching the
+    /// earliest secret in ring order is returned, so the result does not depend on the order of <paramref name="candidates"/>.
+    /// </summary>
+    public static byte[]? FindMatch(HmacAlgorithm algorithm, WebhookSecretRing ring, ReadOnlySpan<byte> signedPayload, IReadOnlyList<byte[]> candidates)
+    {
+        byte[]? matched = null;
         foreach (var secret in ring.Secrets)
         {
             var expected = Compute(algorithm, secret, signedPayload);
             foreach (var candidate in candidates)
             {
-                // Non-short-circuit OR keeps the amount of work independent of which secret matched.
-                matched |= CryptographicOperations.FixedTimeEquals(expected, candidate);
+                // Non-short-circuit comparison keeps the amount of work independent of which secret matched.
+                if (CryptographicOperations.FixedTimeEquals(expected, candidate))
+                {
+                    matched ??= candidate;
+                }
             }
         }
 
