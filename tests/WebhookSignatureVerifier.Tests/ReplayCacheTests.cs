@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using WebhookSignatureVerifier.Caching;
 
@@ -70,8 +71,61 @@ public sealed class ReplayCacheTests : IDisposable
         Assert.Equal(1, cache.Count);
     }
 
+    [Fact]
+    public async Task Sqlite_TwoInstancesOnSameFile_RacingForSameKey_ExactlyOneWins()
+    {
+        var cs = $"Data Source={_dbPath}";
+        await using var first = new SqliteReplayCache(cs, _time);
+        await using var second = new SqliteReplayCache(cs, _time);
+        var exp = _time.GetUtcNow().AddMinutes(5);
+
+        for (var round = 0; round < 20; round++)
+        {
+            var key = $"race-{round}";
+            var results = await Task.WhenAll(Enumerable.Range(0, 32).Select(i =>
+                Task.Run(async () => await (i % 2 == 0 ? first : second).TryRegisterAsync(key, exp))));
+            Assert.Single(results, r => r);
+        }
+    }
+
+    [Fact]
+    public async Task Sqlite_PeriodicPurge_DeletesExpiredRowsOnlyOnConfiguredCall()
+    {
+        var cs = $"Data Source={_dbPath}";
+        var now = _time.GetUtcNow();
+        await using var cache = new SqliteReplayCache(cs, _time, purgeEvery: 3);
+
+        Assert.True(await cache.TryRegisterAsync("short", now.AddMinutes(1)));
+        Assert.True(await cache.TryRegisterAsync("long", now.AddHours(1)));
+        _time.Advance(TimeSpan.FromMinutes(2));
+
+        // Calls 1 and 2 only delete the requested key, so the expired "short" row is still present.
+        Assert.Equal(2, CountRows(cs));
+
+        // Call 3 is the periodic purge: "short" is expired and must be gone.
+        Assert.True(await cache.TryRegisterAsync("third", now.AddHours(1)));
+        Assert.Equal(2, CountRows(cs));
+        Assert.True(await cache.TryRegisterAsync("short", now.AddHours(1)));
+    }
+
+    [Fact]
+    public void Sqlite_PurgeEvery_BelowOne_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SqliteReplayCache($"Data Source={_dbPath}", _time, purgeEvery: 0));
+    }
+
+    private static long CountRows(string connectionString)
+    {
+        using var connection = new SqliteConnection(connectionString);
+        connection.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM webhook_replay;";
+        return (long)cmd.ExecuteScalar()!;
+    }
+
     public void Dispose()
     {
+        SqliteConnection.ClearAllPools();
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {
             File.Delete(_dbPath + suffix);
