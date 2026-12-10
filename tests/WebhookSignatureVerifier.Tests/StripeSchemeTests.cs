@@ -12,6 +12,7 @@ public class StripeSchemeTests
     private readonly StripeScheme _scheme = new();
     private readonly FakeTimeProvider _time = new(DateTimeOffset.FromUnixTimeSeconds(Ts + 10));
 
+    // Stripe's docs show signature headers without a secret or payload, so no published vector exists; signatures are computed here.
     private static string Sig(string secret = Secret, long ts = Ts, string body = Payload) => TestSigning.HexHmac(secret, $"{ts}.{body}");
 
     private WebhookVerificationResult Verify(string header, string body = Payload)
