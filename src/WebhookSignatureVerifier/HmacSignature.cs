@@ -1,0 +1,98 @@
+using System.Globalization;
+using System.Security.Cryptography;
+
+namespace WebhookSignatureVerifier;
+
+/// <summary>HMAC algorithm used by a scheme.</summary>
+public enum HmacAlgorithm
+{
+    Sha256,
+    Sha512,
+    Sha1,
+}
+
+internal static class HmacSignature
+{
+    public static byte[] Compute(HmacAlgorithm algorithm, byte[] key, ReadOnlySpan<byte> data)
+    {
+        return algorithm switch
+        {
+            HmacAlgorithm.Sha256 => HMACSHA256.HashData(key, data),
+            HmacAlgorithm.Sha512 => HMACSHA512.HashData(key, data),
+#pragma warning disable CA5350 // Some legacy providers only offer HMAC-SHA1; it is still sound as a MAC.
+            HmacAlgorithm.Sha1 => HMACSHA1.HashData(key, data),
+#pragma warning restore CA5350
+            _ => throw new ArgumentOutOfRangeException(nameof(algorithm)),
+        };
+    }
+
+    /// <summary>True when any secret in the ring produces one of the candidate signatures. Always constant-time per comparison.</summary>
+    public static bool MatchesAny(HmacAlgorithm algorithm, WebhookSecretRing ring, ReadOnlySpan<byte> signedPayload, IReadOnlyList<byte[]> candidates)
+    {
+        var matched = false;
+        foreach (var secret in ring.Secrets)
+        {
+            var expected = Compute(algorithm, secret, signedPayload);
+            foreach (var candidate in candidates)
+            {
+                // Non-short-circuit OR keeps the amount of work independent of which secret matched.
+                matched |= CryptographicOperations.FixedTimeEquals(expected, candidate);
+            }
+        }
+
+        return matched;
+    }
+
+    public static byte[]? TryDecodeHex(string value)
+    {
+        if (value.Length == 0 || value.Length % 2 != 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Convert.FromHexString(value);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
+
+    public static byte[]? TryDecodeBase64(string value)
+    {
+        var buffer = new byte[(value.Length * 3 / 4) + 3];
+        return Convert.TryFromBase64String(value, buffer, out var written) && written > 0 ? buffer[..written] : null;
+    }
+
+    public static bool TryParseUnixSeconds(string? value, out DateTimeOffset timestamp)
+    {
+        timestamp = default;
+        if (value is null || !long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return false;
+        }
+
+        if (seconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+        {
+            return false;
+        }
+
+        timestamp = DateTimeOffset.FromUnixTimeSeconds(seconds);
+        return true;
+    }
+
+    public static WebhookVerificationResult? CheckTolerance(DateTimeOffset timestamp, TimeProvider time, TimeSpan tolerance)
+    {
+        var skew = time.GetUtcNow() - timestamp;
+        if (skew.Duration() > tolerance)
+        {
+            return WebhookVerificationResult.Failure(
+                WebhookFailureReason.TimestampOutOfTolerance,
+                $"Timestamp is {Math.Abs(skew.TotalSeconds):F0}s away from now; tolerance is {tolerance.TotalSeconds:F0}s.");
+        }
+
+        return null;
+    }
+}

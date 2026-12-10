@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/WebhookSignatureVerifier/">
+    <Project Path="src/WebhookSignatureVerifier/WebhookSignatureVerifier.csproj" />
+  </Folder>
+  <Folder Name="/tests/" />
+  <Folder Name="/tests/WebhookSignatureVerifier.Tests/">
+    <Project Path="tests/WebhookSignatureVerifier.Tests/WebhookSignatureVerifier.Tests.csproj" />
+  </Folder>
+</Solution>
