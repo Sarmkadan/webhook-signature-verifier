@@ -34,7 +34,7 @@ builder.Services.AddWebhookVerification(o =>
     // Two active secrets while rotating:
     o.AddStripe(builder.Configuration["Stripe:NewSecret"]!, builder.Configuration["Stripe:OldSecret"]!);
     o.AddSlack(builder.Configuration["Slack:SigningSecret"]!);
-    o.AddStandardWebhooks("whsec_" + "MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw");
+    o.AddStandardWebhooks(builder.Configuration["Webhooks:Secret"]!);
 });
 
 // Optional: persist replay ids across restarts.
