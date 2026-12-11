@@ -13,6 +13,8 @@ public enum HmacAlgorithm
 
 internal static class HmacSignature
 {
+    private const int MaxBase64Length = 4096;
+
     public static byte[] Compute(HmacAlgorithm algorithm, byte[] key, ReadOnlySpan<byte> data)
     {
         return algorithm switch
@@ -72,10 +74,35 @@ internal static class HmacSignature
         }
     }
 
+    /// <summary>
+    /// Strictly decodes standard base64 (RFC 4648 section 4). Returns null unless <paramref name="value"/> is canonical:
+    /// only <c>A-Za-z0-9+/=</c>, length a multiple of 4, no more than 4096 characters, and re-encoding the decoded bytes
+    /// yields exactly the input. Whitespace, url-safe characters and non-zero trailing bits are rejected so that each
+    /// accepted signature has exactly one textual form.
+    /// </summary>
     public static byte[]? TryDecodeBase64(string value)
     {
-        var buffer = new byte[(value.Length * 3 / 4) + 3];
-        return Convert.TryFromBase64String(value, buffer, out var written) && written > 0 ? buffer[..written] : null;
+        if (value.Length == 0 || value.Length > MaxBase64Length || value.Length % 4 != 0)
+        {
+            return null;
+        }
+
+        foreach (var c in value)
+        {
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('+' or '/' or '='))
+            {
+                return null;
+            }
+        }
+
+        var buffer = new byte[value.Length / 4 * 3];
+        if (!Convert.TryFromBase64String(value, buffer, out var written) || written == 0)
+        {
+            return null;
+        }
+
+        var decoded = buffer[..written];
+        return string.Equals(Convert.ToBase64String(decoded), value, StringComparison.Ordinal) ? decoded : null;
     }
 
     public static bool TryParseUnixSeconds(string? value, out DateTimeOffset timestamp)
