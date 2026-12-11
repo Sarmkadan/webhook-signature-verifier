@@ -10,9 +10,17 @@ public sealed class StandardWebhooksScheme : IWebhookScheme, ITimestampTolerance
     public const string TimestampHeader = "webhook-timestamp";
     public const string SignatureHeader = "webhook-signature";
 
+    /// <param name="tolerance">Accepted clock skew, from zero to 24 hours; <c>null</c> means 5 minutes.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tolerance"/> is negative or longer than 24 hours.</exception>
     public StandardWebhooksScheme(TimeSpan? tolerance = null)
     {
-        Tolerance = tolerance ?? TimeSpan.FromMinutes(5);
+        var value = tolerance ?? TimeSpan.FromMinutes(5);
+        if (value < TimeSpan.Zero || value > TimeSpan.FromHours(24))
+        {
+            throw new ArgumentOutOfRangeException(nameof(tolerance), value, "Tolerance must be between 0 and 24 hours.");
+        }
+
+        Tolerance = value;
     }
 
     public string Name => "standard-webhooks";

@@ -52,7 +52,7 @@ app.MapWebhook("/hooks/github", scheme: "github", async (HttpContext ctx) =>
 app.Run();
 ```
 
-The endpoint filter buffers the body (bounded by `MaxBodyBytes`, default 1 MiB), verifies it, and rejects bad requests with `application/problem+json`:
+The endpoint filter buffers the body (bounded by `MaxBodyBytes`, 1 to 2,147,483,647 bytes, default 1 MiB), verifies it, and rejects bad requests with `application/problem+json`:
 
 | Failure | Status |
 |---|---|
