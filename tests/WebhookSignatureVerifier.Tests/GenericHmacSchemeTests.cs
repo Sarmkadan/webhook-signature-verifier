@@ -55,4 +55,53 @@ public class GenericHmacSchemeTests
         var req = TestSigning.Request("body", ("X-Signature", TestSigning.HexHmac("k", "body")));
         Assert.Equal(WebhookFailureReason.MissingHeader, scheme.Verify(req, WebhookSecretRing.FromUtf8("k"), _time).FailureReason);
     }
+
+    [Fact]
+    public void Ctor_NullPrefix_TreatedAsEmpty()
+    {
+        var scheme = new GenericHmacScheme(new GenericHmacOptions { SignaturePrefix = null! });
+        var req = TestSigning.Request("body", ("X-Signature", TestSigning.HexHmac("k", "body")));
+        Assert.True(scheme.Verify(req, WebhookSecretRing.FromUtf8("k"), _time).IsValid);
+    }
+
+    [Fact]
+    public void Ctor_UndefinedAlgorithm_Throws()
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new GenericHmacScheme(new GenericHmacOptions { Name = "shop", Algorithm = (HmacAlgorithm)7 }));
+        Assert.Contains("shop", ex.Message);
+    }
+
+    [Fact]
+    public void Ctor_UndefinedEncoding_Throws()
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new GenericHmacScheme(new GenericHmacOptions { Name = "shop", Encoding = (SignatureEncoding)7 }));
+        Assert.Contains("shop", ex.Message);
+    }
+
+    [Fact]
+    public void Ctor_NegativeTolerance_Throws()
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => new GenericHmacScheme(new GenericHmacOptions { Name = "shop", Tolerance = TimeSpan.FromSeconds(-1) }));
+        Assert.Contains("shop", ex.Message);
+    }
+
+    [Fact]
+    public void Ctor_WhitespaceTimestampHeader_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => new GenericHmacScheme(new GenericHmacOptions { Name = "shop", TimestampHeader = "  " }));
+    }
+
+    [Fact]
+    public void Options_MutatedAfterConstruction_DoNotAffectScheme()
+    {
+        var options = new GenericHmacOptions { Name = "shop", SignatureHeader = "X-Shop-Hmac" };
+        var scheme = new GenericHmacScheme(options);
+
+        options.Name = "other";
+        options.SignatureHeader = "X-Other";
+
+        Assert.Equal("shop", scheme.Name);
+        var req = TestSigning.Request("body", ("X-Shop-Hmac", TestSigning.HexHmac("k", "body")));
+        Assert.True(scheme.Verify(req, WebhookSecretRing.FromUtf8("k"), _time).IsValid);
+    }
 }

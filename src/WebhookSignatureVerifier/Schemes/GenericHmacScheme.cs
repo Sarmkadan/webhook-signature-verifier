@@ -46,7 +46,46 @@ public sealed class GenericHmacScheme : IWebhookScheme, ITimestampToleranceSchem
         ArgumentNullException.ThrowIfNull(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Name);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.SignatureHeader);
-        _options = options;
+
+        var name = options.Name;
+        if (!Enum.IsDefined(options.Encoding))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), $"GenericHmacScheme '{name}': GenericHmacOptions.Encoding is not a defined SignatureEncoding value.");
+        }
+
+        if (!Enum.IsDefined(options.Algorithm))
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), $"GenericHmacScheme '{name}': GenericHmacOptions.Algorithm is not a defined HmacAlgorithm value.");
+        }
+
+        if (options.Tolerance < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), $"GenericHmacScheme '{name}': GenericHmacOptions.Tolerance must not be negative.");
+        }
+
+        if (options.TimestampHeader is not null && string.IsNullOrWhiteSpace(options.TimestampHeader))
+        {
+            throw new ArgumentException($"GenericHmacScheme '{name}': GenericHmacOptions.TimestampHeader must not be whitespace.", nameof(options));
+        }
+
+        if (options.IdHeader is not null && string.IsNullOrWhiteSpace(options.IdHeader))
+        {
+            throw new ArgumentException($"GenericHmacScheme '{name}': GenericHmacOptions.IdHeader must not be whitespace.", nameof(options));
+        }
+
+        // Private snapshot: later mutations of the caller's object must not change a registered scheme.
+        _options = new GenericHmacOptions
+        {
+            Name = name,
+            SignatureHeader = options.SignatureHeader.Trim(),
+            SignaturePrefix = options.SignaturePrefix ?? string.Empty,
+            Encoding = options.Encoding,
+            Algorithm = options.Algorithm,
+            TimestampHeader = options.TimestampHeader?.Trim(),
+            TimestampSeparator = options.TimestampSeparator ?? string.Empty,
+            Tolerance = options.Tolerance,
+            IdHeader = options.IdHeader?.Trim(),
+        };
     }
 
     public string Name => _options.Name;
