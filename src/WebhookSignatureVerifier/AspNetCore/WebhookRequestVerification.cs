@@ -16,6 +16,11 @@ internal static class WebhookRequestVerification
         var verifier = http.RequestServices.GetRequiredService<WebhookVerifier>();
         var max = verifier.Options.MaxBodyBytes;
 
+        if (!verifier.HasScheme(schemeName))
+        {
+            return Reject(WebhookVerificationResult.Failure(WebhookFailureReason.UnknownScheme, $"No webhook scheme named '{schemeName}' is registered."));
+        }
+
         var body = await ReadBodyAsync(http.Request, max, http.RequestAborted).ConfigureAwait(false);
         if (body is null)
         {
