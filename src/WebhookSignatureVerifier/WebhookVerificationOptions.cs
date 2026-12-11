@@ -10,7 +10,11 @@ public sealed class WebhookVerificationOptions
     /// <summary>Gets or sets the largest accepted body, in bytes. Default 1 MiB.</summary>
     public long MaxBodyBytes { get; set; } = 1024 * 1024;
 
-    /// <summary>Gets or sets how long accepted delivery ids are remembered. Should exceed twice the largest tolerance.</summary>
+    /// <summary>
+    /// Gets or sets the minimum time accepted delivery ids are remembered. For schemes with a signed timestamp
+    /// (<see cref="ITimestampToleranceScheme"/>) an id is kept at least until its timestamp leaves tolerance,
+    /// so this value only matters for schemes without one (GitHub, generic without <c>TimestampHeader</c>).
+    /// </summary>
     public TimeSpan ReplayWindow { get; set; } = TimeSpan.FromMinutes(15);
 
     public bool EnableReplayProtection { get; set; } = true;

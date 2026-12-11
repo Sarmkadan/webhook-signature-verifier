@@ -4,7 +4,7 @@ namespace WebhookSignatureVerifier.Schemes;
 /// Standard Webhooks (https://www.standardwebhooks.com/) symmetric <c>v1</c> signatures:
 /// HMAC-SHA256 over <c>{webhook-id}.{webhook-timestamp}.{body}</c>, base64-encoded.
 /// </summary>
-public sealed class StandardWebhooksScheme : IWebhookScheme
+public sealed class StandardWebhooksScheme : IWebhookScheme, ITimestampToleranceScheme
 {
     public const string IdHeader = "webhook-id";
     public const string TimestampHeader = "webhook-timestamp";

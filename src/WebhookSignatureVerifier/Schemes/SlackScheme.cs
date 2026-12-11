@@ -3,7 +3,7 @@ namespace WebhookSignatureVerifier.Schemes;
 /// <summary>
 /// Slack request signing: <c>X-Slack-Signature: v0=&lt;hex&gt;</c>, HMAC-SHA256 over <c>v0:{X-Slack-Request-Timestamp}:{body}</c>.
 /// </summary>
-public sealed class SlackScheme : IWebhookScheme
+public sealed class SlackScheme : IWebhookScheme, ITimestampToleranceScheme
 {
     public const string SignatureHeader = "X-Slack-Signature";
     public const string TimestampHeader = "X-Slack-Request-Timestamp";

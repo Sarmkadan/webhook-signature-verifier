@@ -3,7 +3,7 @@ namespace WebhookSignatureVerifier.Schemes;
 /// <summary>
 /// Stripe-format <c>Stripe-Signature: t=&lt;unix&gt;,v1=&lt;hex&gt;[,v1=...]</c>, HMAC-SHA256 over <c>{t}.{body}</c>.
 /// </summary>
-public sealed class StripeScheme : IWebhookScheme
+public sealed class StripeScheme : IWebhookScheme, ITimestampToleranceScheme
 {
     public const string SignatureHeader = "Stripe-Signature";
 

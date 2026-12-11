@@ -40,6 +40,16 @@ public sealed class WebhookVerifier
         }
 
         var expires = _time.GetUtcNow() + Options.ReplayWindow;
+        if (result.Timestamp is { } signed && entry.Scheme is ITimestampToleranceScheme timestamped)
+        {
+            // The id must outlive the window in which the signed timestamp is still acceptable.
+            var notBefore = signed + timestamped.Tolerance + TimeSpan.FromSeconds(1);
+            if (notBefore > expires)
+            {
+                expires = notBefore;
+            }
+        }
+
         var fresh = await _replayCache.TryRegisterAsync($"{entry.Scheme.Name}:{result.MessageId}", expires, cancellationToken).ConfigureAwait(false);
         return fresh
             ? result

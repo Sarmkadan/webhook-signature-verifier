@@ -37,7 +37,7 @@ public sealed class GenericHmacOptions
 }
 
 /// <summary>Configurable HMAC verification for providers without a dedicated scheme.</summary>
-public sealed class GenericHmacScheme : IWebhookScheme
+public sealed class GenericHmacScheme : IWebhookScheme, ITimestampToleranceScheme
 {
     private readonly GenericHmacOptions _options;
 
@@ -50,6 +50,8 @@ public sealed class GenericHmacScheme : IWebhookScheme
     }
 
     public string Name => _options.Name;
+
+    public TimeSpan Tolerance => _options.TimestampHeader is null ? TimeSpan.Zero : _options.Tolerance;
 
     public WebhookVerificationResult Verify(WebhookRequest request, WebhookSecretRing secrets, TimeProvider timeProvider)
     {

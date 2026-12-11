@@ -87,7 +87,7 @@ Custom formats implement `IWebhookScheme` and are registered with `options.AddSc
 
 ## Replay protection
 
-Schemes that expose a delivery id (Standard Webhooks `webhook-id`, GitHub `X-GitHub-Delivery`, Stripe and Slack timestamp+signature, generic `IdHeader`) are recorded in an `IReplayCache` for `ReplayWindow` (default 15 minutes). A failed signature never consumes an id. `InMemoryReplayCache` suits single instances; `SqliteReplayCache` survives restarts.
+Schemes that expose a delivery id (Standard Webhooks `webhook-id`, GitHub `X-GitHub-Delivery`, Stripe and Slack timestamp+signature, generic `IdHeader`) are recorded in an `IReplayCache`. For schemes with a signed timestamp (Standard Webhooks, Stripe, Slack, generic with `TimestampHeader`) an id is kept at least until its timestamp leaves the tolerance window, and never less than `ReplayWindow` (default 15 minutes). Schemes without a signed timestamp (GitHub, generic without `TimestampHeader`) are only protected for `ReplayWindow`. A failed signature never consumes an id. `InMemoryReplayCache` suits single instances; `SqliteReplayCache` survives restarts.
 
 ## Build and test
 
