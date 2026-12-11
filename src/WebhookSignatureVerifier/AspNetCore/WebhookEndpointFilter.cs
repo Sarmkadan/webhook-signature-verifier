@@ -1,11 +1,12 @@
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace WebhookSignatureVerifier.AspNetCore;
 
 /// <summary>
 /// Buffers the raw request body (bounded by <see cref="WebhookVerificationOptions.MaxBodyBytes"/>), verifies it and
 /// short-circuits with a ProblemDetails response on failure. The handler can re-read the body from the start.
+/// Skips verification when the request was already verified, e.g. by the pre-binding wrapper that
+/// <see cref="WebhookEndpointRouteBuilderExtensions.RequireWebhookSignature"/> installs.
 /// </summary>
 public sealed class WebhookEndpointFilter : IEndpointFilter
 {
@@ -25,65 +26,15 @@ public sealed class WebhookEndpointFilter : IEndpointFilter
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
         var http = context.HttpContext;
-        var verifier = http.RequestServices.GetRequiredService<WebhookVerifier>();
-        var max = verifier.Options.MaxBodyBytes;
-
-        var body = await ReadBodyAsync(http.Request, max, http.RequestAborted).ConfigureAwait(false);
-        if (body is null)
+        if (!WebhookRequestVerification.IsAlreadyVerified(http))
         {
-            return Reject(WebhookVerificationResult.Failure(WebhookFailureReason.BodyTooLarge, $"Body exceeds {max} bytes."));
-        }
-
-        var headers = http.Request.Headers.Select(h => new KeyValuePair<string, string>(h.Key, h.Value.ToString()));
-        var result = await verifier.VerifyAsync(SchemeName, new WebhookRequest(headers, body), http.RequestAborted).ConfigureAwait(false);
-        if (!result.IsValid)
-        {
-            return Reject(result);
-        }
-
-        http.Items[ResultItemKey] = result;
-        http.Items[BodyItemKey] = body;
-        http.Request.Body = new MemoryStream(body, writable: false);
-        return await next(context).ConfigureAwait(false);
-    }
-
-    internal static int StatusFor(WebhookFailureReason reason) => reason switch
-    {
-        WebhookFailureReason.MissingHeader or WebhookFailureReason.MalformedHeader => StatusCodes.Status400BadRequest,
-        WebhookFailureReason.BodyTooLarge => StatusCodes.Status413PayloadTooLarge,
-        WebhookFailureReason.UnknownScheme => StatusCodes.Status500InternalServerError,
-        _ => StatusCodes.Status401Unauthorized,
-    };
-
-    private static Microsoft.AspNetCore.Http.HttpResults.ProblemHttpResult Reject(WebhookVerificationResult result)
-    {
-        return TypedResults.Problem(
-            title: "Webhook verification failed",
-            detail: result.Detail,
-            statusCode: StatusFor(result.FailureReason),
-            extensions: new Dictionary<string, object?> { ["reason"] = result.FailureReason.ToString() });
-    }
-
-    private static async Task<byte[]?> ReadBodyAsync(HttpRequest request, long max, CancellationToken ct)
-    {
-        if (request.ContentLength is { } declared && declared > max)
-        {
-            return null;
-        }
-
-        using var buffer = new MemoryStream();
-        var chunk = new byte[16 * 1024];
-        int read;
-        while ((read = await request.Body.ReadAsync(chunk, ct).ConfigureAwait(false)) > 0)
-        {
-            if (buffer.Length + read > max)
+            var rejection = await WebhookRequestVerification.VerifyRequestAsync(http, SchemeName).ConfigureAwait(false);
+            if (rejection is not null)
             {
-                return null;
+                return rejection;
             }
-
-            buffer.Write(chunk, 0, read);
         }
 
-        return buffer.ToArray();
+        return await next(context).ConfigureAwait(false);
     }
 }

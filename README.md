@@ -61,7 +61,7 @@ The endpoint filter buffers the body (bounded by `MaxBodyBytes`, default 1 MiB),
 | Body too large | 413 |
 | Scheme not registered (configuration bug) | 500 |
 
-The handler can still read `HttpContext.Request.Body` from the start, or bind JSON as usual.
+Verification runs before parameter binding, so a body is not deserialized or bound (`(PushEvent e) => ...`, `[FromForm] string text`) until its signature has been checked; a bad signature gets 401 even when the JSON is malformed. The handler can also read `HttpContext.Request.Body` from the start.
 
 ## Without ASP.NET Core
 
