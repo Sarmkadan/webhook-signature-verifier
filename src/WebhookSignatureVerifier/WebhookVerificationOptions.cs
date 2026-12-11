@@ -31,7 +31,9 @@ public sealed class WebhookVerificationOptions
         return this;
     }
 
-    public WebhookVerificationOptions AddGitHub(params string[] secrets) => AddScheme(new GitHubScheme(), WebhookSecretRing.FromUtf8(secrets));
+    public WebhookVerificationOptions AddGitHub(params string[] secrets) => AddGitHub(GitHubReplayKey.DeliveryId, secrets);
+
+    public WebhookVerificationOptions AddGitHub(GitHubReplayKey replayKey, params string[] secrets) => AddScheme(new GitHubScheme(replayKey), WebhookSecretRing.FromUtf8(secrets));
 
     public WebhookVerificationOptions AddStripe(params string[] secrets) => AddScheme(new StripeScheme(), WebhookSecretRing.FromUtf8(secrets));
 
