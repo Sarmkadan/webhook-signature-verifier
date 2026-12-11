@@ -73,6 +73,8 @@ var result = await verifier.VerifyAsync("github", new WebhookRequest(headers, ra
 if (!result.IsValid) { /* result.FailureReason, result.Detail */ }
 ```
 
+`VerifyAsync` rejects any body longer than `MaxBodyBytes` (default 1 MiB) with `WebhookFailureReason.BodyTooLarge` before computing any HMAC, so the limit applies to every host, not only ASP.NET Core.
+
 ## Built-in schemes
 
 | Name | Headers | Signed payload |

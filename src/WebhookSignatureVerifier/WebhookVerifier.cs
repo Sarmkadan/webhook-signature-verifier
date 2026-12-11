@@ -33,6 +33,11 @@ public sealed class WebhookVerifier
             return WebhookVerificationResult.Failure(WebhookFailureReason.UnknownScheme, $"No webhook scheme named '{schemeName}' is registered.");
         }
 
+        if (request.Body.Length > Options.MaxBodyBytes)
+        {
+            return WebhookVerificationResult.Failure(WebhookFailureReason.BodyTooLarge, $"Body exceeds {Options.MaxBodyBytes} bytes.");
+        }
+
         var result = entry.Scheme.Verify(request, entry.Secrets, _time);
         if (!result.IsValid || result.MessageId is null || !Options.EnableReplayProtection)
         {
