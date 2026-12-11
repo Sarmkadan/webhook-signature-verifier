@@ -9,14 +9,24 @@ public static class WebhookServiceCollectionExtensions
     /// <summary>
     /// Registers <see cref="WebhookVerifier"/>. Uses <see cref="InMemoryReplayCache"/> and <see cref="TimeProvider.System"/>
     /// unless other <see cref="IReplayCache"/> / <see cref="TimeProvider"/> services are registered first.
+    /// Repeated calls accumulate into one <see cref="WebhookVerificationOptions"/> instance.
     /// </summary>
     public static IServiceCollection AddWebhookVerification(this IServiceCollection services, Action<WebhookVerificationOptions> configure)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configure);
-        var options = new WebhookVerificationOptions();
-        configure(options);
-        services.AddSingleton(options);
+        var existing = services.FirstOrDefault(d => d.ServiceType == typeof(WebhookVerificationOptions) && d.ImplementationInstance is not null);
+        if (existing?.ImplementationInstance is WebhookVerificationOptions shared)
+        {
+            configure(shared);
+        }
+        else
+        {
+            var options = new WebhookVerificationOptions();
+            configure(options);
+            services.AddSingleton(options);
+        }
+
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IReplayCache>(sp => new InMemoryReplayCache(sp.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<WebhookVerifier>();
