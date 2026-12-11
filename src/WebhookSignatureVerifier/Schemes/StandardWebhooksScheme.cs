@@ -60,7 +60,7 @@ public sealed class StandardWebhooksScheme : IWebhookScheme, ITimestampTolerance
                 continue; // other versions (for example v1a, asymmetric) are not handled here
             }
 
-            if (HmacSignature.TryDecodeBase64(entry[(comma + 1)..]) is { } decoded)
+            if (candidates.Count < HmacSignature.MaxCandidates && HmacSignature.TryDecodeBase64(entry[(comma + 1)..]) is { } decoded)
             {
                 candidates.Add(decoded);
             }

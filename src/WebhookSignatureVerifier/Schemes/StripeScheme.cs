@@ -57,7 +57,7 @@ public sealed class StripeScheme : IWebhookScheme, ITimestampToleranceScheme
 
                 ts = value;
             }
-            else if (key == "v1" && HmacSignature.TryDecodeHex(value) is { } decoded)
+            else if (key == "v1" && candidates.Count < HmacSignature.MaxCandidates && HmacSignature.TryDecodeHex(value) is { } decoded)
             {
                 candidates.Add(decoded);
             }

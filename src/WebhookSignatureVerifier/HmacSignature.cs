@@ -15,6 +15,12 @@ internal static class HmacSignature
 {
     private const int MaxBase64Length = 4096;
 
+    /// <summary>
+    /// Maximum signature candidates taken from one header. Each candidate costs one HMAC per ring secret, so this bounds
+    /// the work per request; entries after the first 16 <c>v1</c> values are ignored.
+    /// </summary>
+    public const int MaxCandidates = 16;
+
     public static byte[] Compute(HmacAlgorithm algorithm, byte[] key, ReadOnlySpan<byte> data)
     {
         return algorithm switch
